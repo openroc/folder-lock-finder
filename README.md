@@ -2,6 +2,8 @@
 
 Windows 小工具：把删不掉的文件夹拖进窗口，它会告诉你**是哪个进程占着它**。
 
+![主界面](screenshots/Screenshot-flf.jpg)
+
 界面支持**中文和英文**，右上角的 `EN` / `中` 按钮可以随时切换，选择会被记住
 （存在 `%APPDATA%\folder-lock-finder\language.txt`）。
 
@@ -119,6 +121,8 @@ Alt+Tab 里显示的都是这个图标。
 A small Windows tool that tells you **which process is holding a folder** you
 cannot delete. The interface speaks Chinese and English — switch with the
 `EN` / `中` button in the top right corner.
+
+![The main window](screenshots/Screenshot-flf.jpg)
 
 - Drop one or several folders onto the window, or pick them with
   **Choose folders…**.
