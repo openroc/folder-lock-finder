@@ -1,0 +1,151 @@
+# folder-lock-finder
+
+Windows 小工具：把删不掉的文件夹拖进窗口，它会告诉你**是哪个进程占着它**。
+
+界面支持**中文和英文**，右上角的 `EN` / `中` 按钮可以随时切换，选择会被记住
+（存在 `%APPDATA%\folder-lock-finder\language.txt`）。
+
+## 使用
+
+```
+cargo run --release
+```
+
+1. 把删不掉的文件夹拖到窗口里（**可以一次拖入多个文件夹**，拖动时窗口会亮起边框）；
+2. 窗口会列出所有被占用的路径，以及占用它们的进程名、PID 和程序路径；
+3. 点右上角「复制结果」可以把整份报告复制到剪贴板。
+
+也可以点「选择文件夹…」手动挑选目录，弹出的对话框同样支持多选。
+
+界面分三块：顶部是操作按钮（左「选择文件夹…」，右「复制结果」「重新扫描」），底部
+是「已检查 N 个路径」等状态信息，中间的内容区先是目标文件夹的标签，再是扫描结
+果——被占用的路径排在前面，仅打开但不阻止删除的路径单列在下面。
+
+## 命令行
+
+程序有两个可执行文件：
+
+- `folder-lock-finder.exe`——窗口版（也是默认的那个）。不带参数时打开窗口。
+- `folder-lock-finder-cli.exe`——命令行版，只有 600 KB 左右，不带图形库。
+
+两者都接受同样的参数：
+
+```
+folder-lock-finder-cli C:\some\folder C:\another
+```
+
+```
+用法
+  <路径...>          要检查的路径，可以有多个
+  --lang zh|en      报告的语言（zh 或 en）
+  -q, --quiet       只输出被占用的路径
+  -h, --help        显示这个帮助
+  -V, --version     显示版本号
+```
+
+报告是纯文本，格式和「复制结果」一样：
+
+```
+目标: C:\some\folder
+
+[阻塞删除] C:\some\folder\app.asar
+  - MiniMax Code.exe (PID 18944)
+    S:\win-apps\MiniMax Code\MiniMax Code.exe
+
+已检查 184 个路径 · 1 个路径被占用，无法删除
+```
+
+**退出码**：`0` 表示没有路径被占用，`1` 表示有路径被占用，`2` 表示命令行参数写错。
+这样就能在脚本里判断：
+
+```
+folder-lock-finder-cli C:\some\folder || echo "有东西占着这个目录"
+```
+
+写脚本请用 `folder-lock-finder-cli.exe`：它是控制台程序，`cmd.exe` 会等它结束并
+拿到退出码；而窗口版没有控制台，`cmd.exe` 不会等它。
+
+`--lang` 只对这一次调用生效，不会改掉界面里保存的语言；窗口版不带路径时，它会
+让窗口用另一种语言打开。
+
+## 判定原理
+
+工具分两层判断，两者都用实测验证过：
+
+**第一层：是否真的被锁住。** 用 `DELETE` 权限去打开该路径——这正是 `DeleteFileW` /
+`RemoveDirectoryW` 内部的共享检查：
+
+- 返回 `ERROR_SHARING_VIOLATION`（32）→ 确实有进程挡着，删不掉；
+- 返回 `ERROR_ACCESS_DENIED`（5）→ 是权限不够，不是被占用，单独统计；
+- 打开成功 → 现在可以删。
+
+**第二层：是谁占的。**
+
+- **文件**：用 Restart Manager（`RmGetList`）。它给出的正是真正阻止删除的那些进程，
+  不会把「只是打开着、但允许删除」的进程算进来。
+- **文件夹**：Restart Manager 不支持目录，这时退回 `NtQueryInformationFile`
+  （`FileProcessIdsUsingFileInformation`）列出所有打开着该目录的进程。这个列表是
+  超集，里面可能混着不阻止删除的进程，界面里会标明「其中至少一个阻止了删除」。
+
+常见情形是某个 shell（cmd / PowerShell / Python）的**当前工作目录**就在该文件夹里，
+这时文件夹本身删不掉——目录句柄会被占用。
+
+## 其他
+
+- 扫描在后台线程进行，多个目标会一次扫完，大目录不会卡住界面。
+- 多个目标一起拖进来时，若其中一个已经包含另一个（比如同时拖了文件夹和它里面的
+  文件），只会算一次，不会重复报告。
+- 递归深度上限 16 层、最多检查 5 万个路径；超出会提示。
+- 只读，不删除任何东西。
+- 未以管理员身份运行时底部状态栏会出现「以管理员身份重新启动」，用于查看其他用户或
+  系统进程的占用情况。
+
+## 图标
+
+图标是代码生成的，改设计只要编辑 `tools/make_icon.py` 后重新运行：
+
+```
+python tools/make_icon.py
+```
+
+会重新生成 `assets/icon.png`（预览）、`assets/icon.ico`（嵌入 exe）和
+`assets/icon.rgba`（运行时窗口图标用的原始像素）。需要 Pillow。
+
+`build.rs` 用 `winres` 把图标和版本信息写进 exe，所以资源管理器、任务栏、
+Alt+Tab 里显示的都是这个图标。
+
+## English
+
+A small Windows tool that tells you **which process is holding a folder** you
+cannot delete. The interface speaks Chinese and English — switch with the
+`EN` / `中` button in the top right corner.
+
+- Drop one or several folders onto the window, or pick them with
+  **Choose folders…**.
+- Every path that is locked is listed with the processes that hold it: name,
+  PID and the path of the program.
+- **Copy report** puts the whole report on the clipboard, in the language you
+  picked.
+- Paths that are merely open (and do not block deletion) are listed separately.
+- The tool only reads; it never deletes anything.
+
+There is a command line mode as well, in a second executable:
+
+```
+folder-lock-finder-cli C:\some\folder C:\another   # check and print the report
+folder-lock-finder-cli --lang en C:\some\folder   # report in English
+folder-lock-finder-cli -q C:\some\folder          # only the blocked paths
+```
+
+The exit code is `0` when nothing is blocked, `1` when something is, and `2`
+when the arguments are wrong. Use the `-cli` executable in scripts: it is a
+console program, so `cmd.exe` waits for it, while the windowed one has no
+console and is not waited for.
+
+
+How it decides: it opens every path with `DELETE` access, which is the same
+sharing check `DeleteFileW` performs. `ERROR_SHARING_VIOLATION` means
+something really blocks the deletion; `ERROR_ACCESS_DENIED` only means
+permissions are missing. Files are then attributed with the Restart Manager,
+directories with `NtQueryInformationFile`.
+
