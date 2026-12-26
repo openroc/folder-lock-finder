@@ -686,10 +686,13 @@ fn relaunch_as_admin(t: &Text) -> Result<(), String> {
 /// Makes sure Chinese text can be rendered by loading a CJK font from the
 /// system, in case the font fallback does not find one.
 fn install_cjk_font(ctx: &egui::Context) {
+    // The fonts are tried in order of preference. Noto Sans SC is the nicest
+    // of them, 微软雅黑 ships with Windows, 黑体 and 宋体 are the last resorts.
     const CANDIDATES: &[&str] = &[
-        r"C:\Windows\Fonts\Deng.ttf",
-        r"C:\Windows\Fonts\simhei.ttf",
+        r"C:\Windows\Fonts\NotoSansSC-VF.ttf",
         r"C:\Windows\Fonts\msyh.ttc",
+        r"C:\Windows\Fonts\simhei.ttf",
+        r"C:\Windows\Fonts\Deng.ttf",
         r"C:\Windows\Fonts\simsun.ttc",
     ];
     for path in CANDIDATES {
