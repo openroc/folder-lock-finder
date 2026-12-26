@@ -124,6 +124,8 @@ folder-lock-finder-cli C:\some\folder || echo "有东西占着这个目录"
 - 只读，不删除任何东西。
 - 未以管理员身份运行时底部状态栏会出现「以管理员身份重新启动」，用于查看其他用户或
   系统进程的占用情况。
+- 发版打包：运行 `powershell -ExecutionPolicy Bypass -File tools\make_release.ps1`，
+  会在 `dist\` 生成便携 zip（含两个 exe、说明文档、配色样例和 `SHA256SUMS.txt`）。
 
 ## 图标
 
@@ -204,4 +206,7 @@ colours (portable config, unpack-and-run):
   starts.
 - The language choice still lives in `%APPDATA%\folder-lock-finder\language.txt`,
   not in `theme.json`.
+
+To build the portable release zip in `dist\`, run
+`powershell -ExecutionPolicy Bypass -File tools\make_release.ps1`.
 
