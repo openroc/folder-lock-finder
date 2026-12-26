@@ -67,9 +67,14 @@ pub fn scan(roots: &[PathBuf]) -> ScanReport {
 
     for root in targets(roots) {
         let paths = collect_paths(root, &mut report.truncated);
+        let mut root_probe = None;
         for (path, is_dir) in paths {
             report.scanned += 1;
-            match win::probe_delete(&path, is_dir) {
+            let probe = win::probe_delete(&path, is_dir);
+            if path == *root {
+                root_probe = Some(probe);
+            }
+            match probe {
                 DeleteProbe::Locked => {
                     if !seen.insert(path.clone()) {
                         continue;
@@ -88,9 +93,11 @@ pub fn scan(roots: &[PathBuf]) -> ScanReport {
         }
 
         // The target itself is always listed, so the user can see who has it
-        // open even when nothing is actually blocked.
-        let root_is_dir = root.is_dir();
-        if seen.insert(root.clone()) {
+        // open even when nothing is actually blocked. Access-denied roots are
+        // already counted above and should not be shown as "open only".
+        if matches!(root_probe, Some(DeleteProbe::Open)) && seen.insert(root.clone()) {
+            let root_meta = std::fs::symlink_metadata(root).ok();
+            let root_is_dir = root_meta.as_ref().map(|m| m.is_dir()).unwrap_or(false);
             let (holders, exact) = holders(root, root_is_dir, &names, self_pid);
             if !holders.is_empty() {
                 report.entries.push(PathEntry {
@@ -118,7 +125,10 @@ fn targets(roots: &[PathBuf]) -> Vec<&PathBuf> {
 
     let mut targets: Vec<&PathBuf> = Vec::new();
     for root in sorted {
-        if targets.iter().any(|kept| root.starts_with(kept.as_path())) {
+        if targets
+            .iter()
+            .any(|kept| is_inside_or_same(root, kept.as_path()))
+        {
             continue;
         }
         targets.push(root);
@@ -126,13 +136,32 @@ fn targets(roots: &[PathBuf]) -> Vec<&PathBuf> {
     targets
 }
 
+/// Windows paths are case-insensitive, but `Path::starts_with` is not.
+fn is_inside_or_same(path: &Path, parent: &Path) -> bool {
+    let path = path.to_string_lossy().to_lowercase();
+    let parent = parent.to_string_lossy().to_lowercase();
+    path == parent
+        || (parent.ends_with('\\') && path.starts_with(&parent))
+        || (path.len() > parent.len()
+            && path.starts_with(&parent)
+            && path.as_bytes()[parent.len()] == b'\\')
+}
+
 /// Collects the target and all of its descendants, skipping reparse points.
 fn collect_paths(root: &Path, truncated: &mut bool) -> Vec<(PathBuf, bool)> {
     let mut paths = Vec::new();
-    let root_is_dir = root.is_dir();
+    let root_meta = std::fs::symlink_metadata(root).ok();
+    let root_attrs = root_meta.as_ref().map(|m| m.file_attributes()).unwrap_or(0);
+    let root_is_dir = root_meta.as_ref().map(|m| m.is_dir()).unwrap_or(false);
+    let root_is_reparse = root_attrs & FILE_ATTRIBUTE_REPARSE_POINT != 0;
     paths.push((root.to_path_buf(), root_is_dir));
 
-    let mut queue: Vec<(PathBuf, usize)> = vec![(root.to_path_buf(), 0)];
+    // Only walk inside a real directory. Reparse points (junctions/symlinks)
+    // are probed but not descended into, so the scan stays inside the tree.
+    let mut queue: Vec<(PathBuf, usize)> = Vec::new();
+    if root_is_dir && !root_is_reparse {
+        queue.push((root.to_path_buf(), 0));
+    }
     while let Some((dir, depth)) = queue.pop() {
         if depth >= MAX_DEPTH {
             continue;
@@ -146,7 +175,7 @@ fn collect_paths(root: &Path, truncated: &mut bool) -> Vec<(PathBuf, bool)> {
                 *truncated = true;
                 return paths;
             }
-            let metadata = match entry.metadata() {
+            let metadata = match std::fs::symlink_metadata(entry.path()) {
                 Ok(metadata) => metadata,
                 Err(_) => continue,
             };
@@ -155,8 +184,8 @@ fn collect_paths(root: &Path, truncated: &mut bool) -> Vec<(PathBuf, bool)> {
                 // Skip junctions and symlinks so the walk stays inside the tree.
                 continue;
             }
-            let path = entry.path();
             let is_dir = attributes & FILE_ATTRIBUTE_DIRECTORY != 0;
+            let path = entry.path();
             paths.push((path.clone(), is_dir));
             if is_dir {
                 queue.push((path, depth + 1));
@@ -233,6 +262,24 @@ mod tests {
             kept,
             vec![PathBuf::from(r"C:\a"), PathBuf::from(r"C:\c")],
             "a target inside another target should not be scanned twice"
+        );
+    }
+
+    #[test]
+    fn covered_targets_ignore_case() {
+        let roots = vec![
+            PathBuf::from(r"C:\A"),
+            PathBuf::from(r"c:\a\b"),
+            PathBuf::from(r"C:\ab"),
+        ];
+        let kept: Vec<PathBuf> = targets(&roots)
+            .iter()
+            .map(|path| path.to_path_buf())
+            .collect();
+        assert_eq!(
+            kept,
+            vec![PathBuf::from(r"C:\A"), PathBuf::from(r"C:\ab")],
+            "a nested path with different casing should still be dropped"
         );
     }
 }

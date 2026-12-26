@@ -123,8 +123,10 @@ pub fn pids_using_file(path: &Path, is_dir: bool) -> Vec<u32> {
     // The buffer is laid out as [count, reserved, (pid, reserved) * count].
     let used = (iosb.Information as usize).min(buf.len());
     let words: Vec<u32> = buf[..used]
-        .chunks_exact(4)
-        .map(|c| u32::from_le_bytes(c.try_into().unwrap()))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|c| u32::from_le_bytes(*c))
         .collect();
     let count = match words.first() {
         Some(&n) => n as usize,
@@ -176,32 +178,29 @@ pub fn rm_blockers(path: &Path) -> Option<Vec<RmBlocker>> {
             return None;
         }
         let mut needed: u32 = 0;
-        let mut count: u32 = 0;
+        let mut got: u32 = 0;
         let mut reboot: u32 = 0;
-        let err = RmGetList(
-            session,
-            &mut needed,
-            &mut count,
-            std::ptr::null_mut(),
-            &mut reboot,
-        );
-        if err != 0 && err != ERROR_MORE_DATA {
-            RmEndSession(session);
-            return None;
-        }
-        if needed == 0 {
-            RmEndSession(session);
-            return Some(Vec::new());
-        }
-        let mut infos: Vec<RM_PROCESS_INFO> = vec![std::mem::zeroed(); needed as usize];
-        let mut got: u32 = infos.len() as u32;
-        let err = RmGetList(
-            session,
-            &mut needed,
-            &mut got,
-            infos.as_mut_ptr(),
-            &mut reboot,
-        );
+        let mut infos: Vec<RM_PROCESS_INFO> = Vec::new();
+        // The first call with a null buffer returns the required count; retry
+        // if the process list grows between sizing and fetching.
+        let err = loop {
+            let err = RmGetList(
+                session,
+                &mut needed,
+                &mut got,
+                if infos.is_empty() {
+                    std::ptr::null_mut()
+                } else {
+                    infos.as_mut_ptr()
+                },
+                &mut reboot,
+            );
+            if err != ERROR_MORE_DATA || (needed as usize) <= infos.len() {
+                break err;
+            }
+            infos.resize(needed as usize, std::mem::zeroed());
+            got = 0;
+        };
         RmEndSession(session);
         if err != 0 {
             return None;

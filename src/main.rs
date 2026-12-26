@@ -77,6 +77,7 @@ impl App {
         self.targets = targets.clone();
         self.report = None;
         self.error = None;
+        self.notice = None;
         self.scanning = true;
         let lang = self.lang;
         std::thread::spawn(move || {
@@ -608,58 +609,6 @@ fn load_icon(ctx: &egui::Context) -> egui::TextureHandle {
     ctx.load_texture("app-icon", image, egui::TextureOptions::LINEAR)
 }
 
-#[cfg(test)]
-mod tests {
-    use std::path::PathBuf;
-    use std::sync::Arc;
-
-    use eframe::egui;
-
-    #[derive(Debug)]
-    struct TestFile(PathBuf);
-
-    impl egui::DroppedFile for TestFile {
-        fn path(&self) -> &std::path::Path {
-            &self.0
-        }
-
-        fn bytes(&self) -> Result<Vec<u8>, String> {
-            Ok(Vec::new())
-        }
-    }
-
-    #[test]
-    fn dropped_paths_are_picked_up_exactly_once() {
-        let ctx = egui::Context::default();
-        let mut input = egui::RawInput::default();
-        input
-            .dropped_files
-            .push(Arc::new(TestFile(PathBuf::from(r"C:\one"))));
-        input
-            .dropped_files
-            .push(Arc::new(TestFile(PathBuf::from(r"C:\two"))));
-
-        let mut first = Vec::new();
-        let mut output = ctx.run_ui(input, |ctx| {
-            first = super::take_dropped(ctx);
-        });
-        output.textures_delta.clear();
-        assert_eq!(
-            first,
-            vec![PathBuf::from(r"C:\one"), PathBuf::from(r"C:\two")],
-            "every dropped path should be picked up"
-        );
-
-        // The next frame must not see the same drop again.
-        let mut second = Vec::new();
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ctx| {
-            second = super::take_dropped(ctx);
-        });
-        output.textures_delta.clear();
-        assert!(second.is_empty(), "the drop should not be reported twice");
-    }
-}
-
 /// Starts another copy of this program with an elevated token.
 fn relaunch_as_admin(t: &Text) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -732,7 +681,7 @@ fn main() -> eframe::Result<()> {
         Err(error) => {
             console::attach();
             console::write(console::STDERR, &format!("{error}\n"));
-            console::write(console::STDERR, &cli::usage(&Text::of(Lang::load())));
+            console::write(console::STDERR, &cli::usage(Text::of(Lang::load())));
             std::process::exit(2);
         }
     };
@@ -740,7 +689,7 @@ fn main() -> eframe::Result<()> {
     match action {
         cli::Action::Help { lang } => {
             console::attach();
-            console::write(console::STDOUT, &cli::usage(&Text::of(lang)));
+            console::write(console::STDOUT, &cli::usage(Text::of(lang)));
             std::process::exit(0);
         }
         cli::Action::Version => {
@@ -776,11 +725,63 @@ fn run_window(lang: Option<Lang>) -> eframe::Result<()> {
         ..Default::default()
     };
     eframe::run_native(
-        "文件夹占用查找器",
+        Text::of(lang).window_title,
         options,
         Box::new(move |cc| {
             install_cjk_font(&cc.egui_ctx);
             Ok(Box::new(App::new(&cc.egui_ctx, lang)) as Box<dyn eframe::App>)
         }),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+    use std::sync::Arc;
+
+    use eframe::egui;
+
+    #[derive(Debug)]
+    struct TestFile(PathBuf);
+
+    impl egui::DroppedFile for TestFile {
+        fn path(&self) -> &std::path::Path {
+            &self.0
+        }
+
+        fn bytes(&self) -> Result<Vec<u8>, String> {
+            Ok(Vec::new())
+        }
+    }
+
+    #[test]
+    fn dropped_paths_are_picked_up_exactly_once() {
+        let ctx = egui::Context::default();
+        let mut input = egui::RawInput::default();
+        input
+            .dropped_files
+            .push(Arc::new(TestFile(PathBuf::from(r"C:\one"))));
+        input
+            .dropped_files
+            .push(Arc::new(TestFile(PathBuf::from(r"C:\two"))));
+
+        let mut first = Vec::new();
+        let mut output = ctx.run_ui(input, |ctx| {
+            first = super::take_dropped(ctx);
+        });
+        output.textures_delta.clear();
+        assert_eq!(
+            first,
+            vec![PathBuf::from(r"C:\one"), PathBuf::from(r"C:\two")],
+            "every dropped path should be picked up"
+        );
+
+        // The next frame must not see the same drop again.
+        let mut second = Vec::new();
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ctx| {
+            second = super::take_dropped(ctx);
+        });
+        output.textures_delta.clear();
+        assert!(second.is_empty(), "the drop should not be reported twice");
+    }
 }

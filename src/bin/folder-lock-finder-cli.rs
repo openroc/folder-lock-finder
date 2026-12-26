@@ -13,14 +13,14 @@ fn main() {
         Ok(action) => action,
         Err(error) => {
             console::write(console::STDERR, &format!("{error}\n"));
-            console::write(console::STDERR, &cli::usage(&Text::of(Lang::load())));
+            console::write(console::STDERR, &cli::usage(Text::of(Lang::load())));
             std::process::exit(2);
         }
     };
 
     match action {
         cli::Action::Help { lang } => {
-            console::write(console::STDOUT, &cli::usage(&Text::of(lang)));
+            console::write(console::STDOUT, &cli::usage(Text::of(lang)));
             std::process::exit(0);
         }
         cli::Action::Version => {
@@ -39,7 +39,7 @@ fn main() {
         }
         cli::Action::Gui { .. } => {
             // A console program has no window to open.
-            console::write(console::STDOUT, &cli::usage(&Text::of(Lang::load())));
+            console::write(console::STDOUT, &cli::usage(Text::of(Lang::load())));
             std::process::exit(2);
         }
     }

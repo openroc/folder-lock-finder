@@ -11,8 +11,8 @@ fn main() {
     res.set_icon("assets/icon.ico");
     res.set("FileDescription", "文件夹占用查找器");
     res.set("ProductName", "文件夹占用查找器");
-    res.set("FileVersion", "0.1.0");
-    res.set("ProductVersion", "0.1.0");
+    res.set("FileVersion", "0.1.1");
+    res.set("ProductVersion", "0.1.1");
     res.set("LegalCopyright", "");
     res.compile()
         .expect("failed to embed the Windows resources");

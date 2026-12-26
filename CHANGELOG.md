@@ -21,6 +21,12 @@
 
 其它
 
+- 版本号统一到 `0.1.1`（`--version` 和资源管理器里的文件属性现在都显示 0.1.1）。
+- 递归遍历改用 `symlink_metadata`，真正跳过目录联接（junction）和符号链接，不再
+  因为跟随链接而扫到文件夹外面；目标本身就是链接时也只检查它本身，不展开。
+- 没有权限访问的目标不会再被误列为「仅打开（不阻止删除）」。
+- 目标路径去重按 Windows 的大小写不敏感规则比较；Restart Manager 在进程数量变化
+  时会重试；界面清掉了切换扫描后残留的旧提示。
 - 功能、判定原理、命令行用法都没有变化，还是 `folder-lock-finder.exe`（窗口）和
   `folder-lock-finder-cli.exe`（命令行）两个可执行文件，退出码约定也一样。
 - 仍然只读，不删除任何东西。
@@ -42,6 +48,18 @@
 - Both the Chinese and the English section show the current interface: the scan result
   (which process holds the file) and the empty state (drop a folder in here).
 - The old `Screenshot-flf.jpg`, still rendered with the previous font, is gone.
+
+Other fixes
+
+- The version is consistently `0.1.1` now (`--version` and the Windows file
+  properties both report 0.1.1).
+- The recursive walk uses `symlink_metadata` so junctions and symlinks are really
+  skipped instead of being followed outside the target tree; a reparse point passed
+  as the target itself is probed but not expanded.
+- A target that could not be opened due to access denied is no longer listed as
+  "Open only (does not block deletion)".
+- Target deduplication is case-insensitive like Windows paths, Restart Manager
+  retries when the process list grows, and starting a new scan clears stale notices.
 
 Everything else is unchanged: the same detection logic, the same command line interface,
 still the two executables `folder-lock-finder.exe` (window) and
