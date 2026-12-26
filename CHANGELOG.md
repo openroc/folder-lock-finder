@@ -1,0 +1,72 @@
+# Changelog / 更新日志
+
+## v0.1.1
+
+### 中文
+
+**界面中文字体换成 Noto Sans SC**
+
+- 之前界面里的中文用的是**等线**（DengXian，Office 的默认字体），笔画偏细、小字号发虚，
+  看起来不太舒服。
+- 现在按 `Noto Sans SC → 微软雅黑 → 黑体 → 等线 → 宋体` 的顺序，挑系统里第一个可用的
+  中文字体：装了 Noto Sans SC 的机器会用 Noto（现代黑体，最清爽），其它 Windows 机器
+  默认落到微软雅黑。
+- 中英混排的文字和加粗的标题也跟着换，标题不再发糊。
+
+**README 换成最新界面的中英文截图**
+
+- 中文段落和 English 段落各配了两张：扫描结果页（哪个进程占着文件）和空状态
+  （把文件夹拖进来的提示）。
+- 删掉了旧的 `Screenshot-flf.jpg`——那张还是等线字体的旧图。
+
+其它
+
+- 功能、判定原理、命令行用法都没有变化，还是 `folder-lock-finder.exe`（窗口）和
+  `folder-lock-finder-cli.exe`（命令行）两个可执行文件，退出码约定也一样。
+- 仍然只读，不删除任何东西。
+
+### English
+
+**A nicer Chinese font in the interface**
+
+- The UI used to draw Chinese in **DengXian** (等线), the Office default: thin strokes
+  and blurry at small sizes.
+- It now takes the first available CJK font out of
+  `Noto Sans SC → 微软雅黑 → 黑体 → 等线 → 宋体`. Machines with Noto Sans SC installed
+  get the modern, crisp Noto; every other Windows box falls back to Microsoft YaHei.
+- Mixed Chinese/Latin text and the bold headings use the same font now, so nothing
+  looks blurry any more.
+
+**Fresh screenshots in the README**
+
+- Both the Chinese and the English section show the current interface: the scan result
+  (which process holds the file) and the empty state (drop a folder in here).
+- The old `Screenshot-flf.jpg`, still rendered with the previous font, is gone.
+
+Everything else is unchanged: the same detection logic, the same command line interface,
+still the two executables `folder-lock-finder.exe` (window) and
+`folder-lock-finder-cli.exe` (console), with the same exit codes. The tool only reads;
+it never deletes anything.
+
+## v0.1.0
+
+首次发布 / First release.
+
+- 把删不掉的文件夹拖进窗口，告诉你**是哪个进程占着它**。
+- 两层判定：用 `DELETE` 权限打开路径（`ERROR_SHARING_VIOLATION` 才是真被锁住），再用
+  Restart Manager（文件）和 `NtQueryInformationFile`（目录）找出占用的进程。
+- 界面支持中文和英文，拖入时窗口会亮起边框，可以一次拖多个文件夹。
+- 命令行版 `folder-lock-finder-cli.exe`，用退出码 `0 / 1 / 2` 表示「没被占用 / 有被占用 /
+  参数写错」，方便写进脚本。
+- 自带图标（代码生成，改设计只需编辑 `tools/make_icon.py`）。
+
+- Drop a folder you cannot delete onto the window and find out **which process is
+  holding it**.
+- Two layers: every path is opened with `DELETE` access (only `ERROR_SHARING_VIOLATION`
+  means it is really locked), then the holders are attributed with the Restart Manager
+  (files) and `NtQueryInformationFile` (directories).
+- Chinese and English interface, the window lights up while you drag, several folders
+  at once are fine.
+- `folder-lock-finder-cli.exe` for scripts: exit code `0 / 1 / 2` means "nothing blocked /
+  something blocked / bad arguments".
+- Icon is generated from code (edit `tools/make_icon.py` to redesign it).
