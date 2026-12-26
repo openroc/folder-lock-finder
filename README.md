@@ -2,7 +2,7 @@
 
 Windows 小工具：把删不掉的文件夹拖进窗口，它会告诉你**是哪个进程占着它**。
 
-![主界面](screenshots/Screenshot-flf.jpg)
+![中文界面：被占用的文件和占用它的进程](screenshots/ui-zh.png)
 
 界面支持**中文和英文**，右上角的 `EN` / `中` 按钮可以随时切换，选择会被记住
 （存在 `%APPDATA%\folder-lock-finder\language.txt`）。
@@ -22,6 +22,8 @@ cargo run --release
 界面分三块：顶部是操作按钮（左「选择文件夹…」，右「复制结果」「重新扫描」），底部
 是「已检查 N 个路径」等状态信息，中间的内容区先是目标文件夹的标签，再是扫描结
 果——被占用的路径排在前面，仅打开但不阻止删除的路径单列在下面。
+
+![把文件夹拖进窗口](screenshots/ui-empty-zh.png)
 
 ## 命令行
 
@@ -122,7 +124,7 @@ A small Windows tool that tells you **which process is holding a folder** you
 cannot delete. The interface speaks Chinese and English — switch with the
 `EN` / `中` button in the top right corner.
 
-![The main window](screenshots/Screenshot-flf.jpg)
+![The English interface: the locked file and the process holding it](screenshots/ui-en.png)
 
 - Drop one or several folders onto the window, or pick them with
   **Choose folders…**.
@@ -132,6 +134,8 @@ cannot delete. The interface speaks Chinese and English — switch with the
   picked.
 - Paths that are merely open (and do not block deletion) are listed separately.
 - The tool only reads; it never deletes anything.
+
+![Drop a folder onto the window](screenshots/ui-empty-en.png)
 
 There is a command line mode as well, in a second executable:
 
