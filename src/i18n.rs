@@ -5,6 +5,8 @@
 
 use std::path::PathBuf;
 
+use crate::theme::ThemeError;
+
 /// The languages the interface is available in.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Lang {
@@ -299,5 +301,36 @@ impl Text {
             Lang::Zh => format!("未知语言：{name}（可用 zh 或 en）"),
             Lang::En => format!("unknown language: {name} (use zh or en)"),
         }
+    }
+
+    /// The message shown when `theme.json` beside the executable cannot be used.
+    pub fn theme_error(&self, error: ThemeError) -> String {
+        match (self.lang, error) {
+            (Lang::Zh, ThemeError::TooLarge) => "主题配置未生效：文件过大（> 64 KiB）",
+            (Lang::Zh, ThemeError::NotRegularFile) => "主题配置未生效：theme.json 不是普通文件",
+            (Lang::Zh, ThemeError::Symlink) => "主题配置未生效：theme.json 是符号链接或重解析点",
+            (Lang::Zh, ThemeError::ReadError) => "主题配置未生效：无法读取文件",
+            (Lang::Zh, ThemeError::BadJson) => {
+                "主题配置未生效：JSON 格式错误（应形如 {\"accent\": \"#ff0000\"}）"
+            }
+            (Lang::Zh, ThemeError::BadColor(key)) => {
+                return format!("主题配置未生效：{key} 的颜色值无效（应为 #rrggbb）");
+            }
+            (Lang::En, ThemeError::TooLarge) => "Theme not applied: file is too large (> 64 KiB)",
+            (Lang::En, ThemeError::NotRegularFile) => {
+                "Theme not applied: theme.json is not a regular file"
+            }
+            (Lang::En, ThemeError::Symlink) => {
+                "Theme not applied: theme.json is a symlink or reparse point"
+            }
+            (Lang::En, ThemeError::ReadError) => "Theme not applied: could not read the file",
+            (Lang::En, ThemeError::BadJson) => {
+                "Theme not applied: invalid JSON (expected string values such as {\"accent\": \"#ff0000\"})"
+            }
+            (Lang::En, ThemeError::BadColor(key)) => {
+                return format!("Theme not applied: invalid colour for \"{key}\" (expected #rrggbb)");
+            }
+        }
+        .to_string()
     }
 }

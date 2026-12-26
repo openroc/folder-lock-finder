@@ -94,6 +94,27 @@ folder-lock-finder-cli C:\some\folder || echo "有东西占着这个目录"
 常见情形是某个 shell（cmd / PowerShell / Python）的**当前工作目录**就在该文件夹里，
 这时文件夹本身删不掉——目录句柄会被占用。
 
+## 主题（theme.json）
+
+把 `theme.json` 放在 `folder-lock-finder.exe` 同目录即可改界面配色（便携配置，解包即用）：
+
+```json
+{
+  "accent": "#ff0000",
+  "blocked": "#00cc00",
+  "opened": "#112233",
+  "clear": "#00ff00"
+}
+```
+
+- 四个键都可以只写其中几个，省略的键用默认颜色；颜色格式是 `#rrggbb`。
+- **只读取 exe 同目录这一处**：当前工作目录、以及拖进窗口扫描的文件夹里的 `theme.json`
+  都不会被当作配置，启动方式或扫描目标变了也不会影响配色。
+- 只改颜色、不执行任何代码；文件上限 64 KiB，符号链接 / 重解析点会被拒绝。
+- 文件有问题（JSON 语法错、颜色值不对、文件过大等）时回退到默认颜色，并在窗口里
+  显示中英文提示，不会阻止程序启动。
+- 语言选择仍然记在 `%APPDATA%\folder-lock-finder\language.txt`，不放进 `theme.json`。
+
 ## 其他
 
 - 扫描在后台线程进行，多个目标会一次扫完，大目录不会卡住界面。
@@ -156,4 +177,31 @@ sharing check `DeleteFileW` performs. `ERROR_SHARING_VIOLATION` means
 something really blocks the deletion; `ERROR_ACCESS_DENIED` only means
 permissions are missing. Files are then attributed with the Restart Manager,
 directories with `NtQueryInformationFile`.
+
+## Theme (`theme.json`)
+
+Put `theme.json` next to `folder-lock-finder.exe` to change the interface
+colours (portable config, unpack-and-run):
+
+```json
+{
+  "accent": "#ff0000",
+  "blocked": "#00cc00",
+  "opened": "#112233",
+  "clear": "#00ff00"
+}
+```
+
+- All four keys are optional; omitted ones keep their defaults. Values are
+  `#rrggbb`.
+- **Only the file beside the executable is read.** `theme.json` in the current
+  working directory or inside a folder you drop in for scanning is never
+  treated as configuration, so launch method and scan targets cannot change it.
+- It only changes colours — no code is executed. Files over 64 KiB and
+  symlinks / reparse points are refused.
+- A broken file (bad JSON, invalid colour, too large, …) falls back to the
+  default colours and shows a bilingual notice in the window; the app still
+  starts.
+- The language choice still lives in `%APPDATA%\folder-lock-finder\language.txt`,
+  not in `theme.json`.
 

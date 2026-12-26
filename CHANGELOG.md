@@ -1,5 +1,34 @@
 # Changelog / 更新日志
 
+## v0.1.2
+
+### 中文
+
+**支持 `theme.json` 自定义界面配色**
+
+- 把 `theme.json` 放在 `folder-lock-finder.exe` 同目录即可改配色（解包即用、便携配置），
+  支持 `accent`、`blocked`、`opened`、`clear` 四个键，值为 `#rrggbb`，缺键回退默认。
+- 只从 exe 同目录读取，不看当前工作目录，也不读扫描目标里的 `theme.json`；只改颜色、
+  不执行代码；限制 64 KiB，拒绝符号链接 / 重解析点。
+- 文件有问题时回退默认颜色，并在窗口里显示中英文提示（切换语言时提示也会跟着变），
+  程序照常启动。语言选择仍存在 `%APPDATA%\folder-lock-finder\language.txt`。
+- 版本号统一到 `0.1.2`。
+
+### English
+
+**Custom interface colours via `theme.json`**
+
+- Place `theme.json` next to `folder-lock-finder.exe` for portable, unpack-and-run
+  theming. Keys `accent`, `blocked`, `opened` and `clear` take `#rrggbb` values;
+  omitted keys keep their defaults.
+- Only the file beside the executable is read: never the working directory and
+  never a `theme.json` inside a folder being scanned. It only changes colours
+  (no code execution), is capped at 64 KiB and refuses symlinks / reparse points.
+- A broken file falls back to the default colours with a bilingual notice in the
+  window (which follows the live language switch) instead of failing to start.
+  The language preference still lives in `%APPDATA%\folder-lock-finder\language.txt`.
+- Version bumped consistently to `0.1.2`.
+
 ## v0.1.1
 
 ### 中文

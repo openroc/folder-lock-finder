@@ -9,4 +9,5 @@ pub mod i18n;
 pub mod procs;
 pub mod report;
 pub mod scan;
+pub mod theme;
 pub mod win;

@@ -10,25 +10,12 @@ use folder_lock_finder::console;
 use folder_lock_finder::i18n::{Lang, Text};
 use folder_lock_finder::report;
 use folder_lock_finder::scan::{self, ScanReport};
+use folder_lock_finder::theme::{self, Theme, ThemeError};
 use folder_lock_finder::win;
 
 enum Message {
     Done(Box<ScanReport>),
     Failed(String),
-}
-
-/// The colours used across the interface.
-mod theme {
-    use crate::egui::Color32;
-
-    /// Brand colour, matching the application icon.
-    pub const ACCENT: Color32 = Color32::from_rgb(96, 132, 246);
-    /// A path that cannot be deleted.
-    pub const BLOCKED: Color32 = Color32::from_rgb(238, 116, 106);
-    /// A path that is open but does not block deletion.
-    pub const OPENED: Color32 = Color32::from_rgb(133, 143, 166);
-    /// Nothing is in the way.
-    pub const CLEAR: Color32 = Color32::from_rgb(94, 190, 142);
 }
 
 struct App {
@@ -48,10 +35,15 @@ struct App {
     lang: Lang,
     /// The title the window was last given, so it is only set when it changes.
     applied_title: Option<String>,
+    /// The colours from `theme.json` beside the executable, or the defaults.
+    theme: Theme,
+    /// Why `theme.json` was not applied, if there was a problem.
+    theme_error: Option<ThemeError>,
 }
 
 impl App {
     fn new(ctx: &egui::Context, lang: Lang) -> Self {
+        let (theme, theme_error) = theme::load();
         Self {
             targets: Vec::new(),
             report: None,
@@ -64,6 +56,8 @@ impl App {
             icon: load_icon(ctx),
             lang,
             applied_title: None,
+            theme,
+            theme_error,
         }
     }
 
@@ -150,6 +144,10 @@ impl eframe::App for App {
                     .inner_margin(egui::Margin::symmetric(20, 16)),
             )
             .show(ui, |ui| {
+                if let Some(reason) = self.theme_error {
+                    notice_card(ui, ui.visuals().error_fg_color, &t.theme_error(reason));
+                    ui.add_space(10.0);
+                }
                 if let Some(notice) = &self.notice {
                     notice_card(ui, ui.visuals().error_fg_color, notice);
                     ui.add_space(10.0);
@@ -171,7 +169,7 @@ impl eframe::App for App {
                     ui.painter().add(egui::Shape::rect_stroke(
                         rect,
                         egui::CornerRadius::same(10),
-                        egui::Stroke::new(2.0, theme::ACCENT),
+                        egui::Stroke::new(2.0, self.theme.accent),
                         egui::StrokeKind::Middle,
                     ));
                 }
@@ -198,7 +196,7 @@ impl App {
                 ui.horizontal(|ui| {
                     // The window title already names the app, so the bar only
                     // carries the actions.
-                    if primary_button(ui, t.pick_folders).clicked() {
+                    if primary_button(ui, t.pick_folders, self.theme.accent).clicked() {
                         self.pick_folders();
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -345,7 +343,7 @@ impl App {
                 } else if let Some(error) = &self.error {
                     notice_card(ui, ui.visuals().error_fg_color, error);
                 } else if let Some(report) = &self.report {
-                    show_report(ui, report, t);
+                    show_report(ui, report, t, &self.theme);
                 }
             });
     }
@@ -388,14 +386,14 @@ fn take_dropped(ctx: &egui::Context) -> Vec<PathBuf> {
 }
 
 /// Renders the scan result.
-fn show_report(ui: &mut egui::Ui, report: &ScanReport, t: &Text) {
+fn show_report(ui: &mut egui::Ui, report: &ScanReport, t: &Text, theme: &Theme) {
     let blocking: Vec<&scan::PathEntry> = report.entries.iter().filter(|e| e.blocking).collect();
     let openers: Vec<&scan::PathEntry> = report.entries.iter().filter(|e| !e.blocking).collect();
 
     if blocking.is_empty() {
         status_card(
             ui,
-            theme::CLEAR,
+            theme.clear,
             t.clear_title,
             &[t.clear_detail.to_string()],
         );
@@ -434,12 +432,12 @@ fn show_report(ui: &mut egui::Ui, report: &ScanReport, t: &Text) {
                 describe_processes(&candidates, t)
             ));
         }
-        status_card(ui, theme::BLOCKED, &t.blocked(blocking.len()), &lines);
+        status_card(ui, theme.blocked, &t.blocked(blocking.len()), &lines);
     }
 
     for entry in &blocking {
         ui.add_space(8.0);
-        show_entry(ui, entry, t);
+        show_entry(ui, entry, t, theme);
     }
 
     if !openers.is_empty() {
@@ -451,17 +449,17 @@ fn show_report(ui: &mut egui::Ui, report: &ScanReport, t: &Text) {
         );
         for entry in &openers {
             ui.add_space(8.0);
-            show_entry(ui, entry, t);
+            show_entry(ui, entry, t, theme);
         }
     }
 }
 
 /// Renders a single path together with the processes holding it.
-fn show_entry(ui: &mut egui::Ui, entry: &scan::PathEntry, t: &Text) {
+fn show_entry(ui: &mut egui::Ui, entry: &scan::PathEntry, t: &Text, theme: &Theme) {
     let color = if entry.blocking {
-        theme::BLOCKED
+        theme.blocked
     } else {
-        theme::OPENED
+        theme.opened
     };
     egui::Frame::new()
         .fill(ui.visuals().extreme_bg_color)
@@ -543,10 +541,10 @@ fn notice_card(ui: &mut egui::Ui, color: egui::Color32, text: &str) {
 }
 
 /// The main call to action.
-fn primary_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
+fn primary_button(ui: &mut egui::Ui, text: &str, accent: egui::Color32) -> egui::Response {
     ui.add(
         egui::Button::new(egui::RichText::new(text).color(egui::Color32::WHITE))
-            .fill(theme::ACCENT)
+            .fill(accent)
             .corner_radius(egui::CornerRadius::same(6))
             .min_size(egui::vec2(0.0, 30.0)),
     )
