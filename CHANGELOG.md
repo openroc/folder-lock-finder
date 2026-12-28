@@ -13,6 +13,7 @@
 - 脚本只调用 `Stop-Process` 停进程，不删除任何东西；内核、空闲进程和几个关键系统
   进程（csrss、lsass 等）永远不会被列进去。
 - 运行前会先核对进程名，避免 PID 被别的程序占用后误杀；脚本里的提示文字用中文。
+- 脚本不会停掉自己所在的那个 PowerShell（当前进程的 PID 会被跳过）。
 - 弹出的窗口里可以改脚本，改完再点「复制脚本」重新复制。
 
 ### English
@@ -31,6 +32,8 @@
   never listed.
 - The process name is checked before a process is stopped, so a recycled PID is
   not hit by mistake; the messages in the script are in English.
+- The script never stops the PowerShell it runs in (its own process id is
+  skipped).
 - The script can be edited in the window and copied again with **Copy script**.
 
 ## v0.1.2
