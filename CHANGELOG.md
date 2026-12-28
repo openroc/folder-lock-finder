@@ -1,5 +1,38 @@
 # Changelog / 更新日志
 
+## 未发布 / Unreleased
+
+### 中文
+
+**一键生成停止占用进程的 PowerShell 脚本**
+
+- 扫出占用进程后，顶部多了一个「生成停止脚本」按钮（没有可停的进程时是灰的）。
+  点一下就把脚本生成出来、复制到剪贴板，并弹出一个窗口显示脚本全文。
+- 脚本里分两组列出进程：「确认阻止删除的」和「可能阻止删除的」（目录无法精确判断，
+  其中至少一个在阻止删除），注释用当前界面的语言。
+- 脚本只调用 `Stop-Process` 停进程，不删除任何东西；内核、空闲进程和几个关键系统
+  进程（csrss、lsass 等）永远不会被列进去。
+- 运行前会先核对进程名，避免 PID 被别的程序占用后误杀；脚本里的提示文字用中文。
+- 弹出的窗口里可以改脚本，改完再点「复制脚本」重新复制。
+
+### English
+
+**One-click PowerShell script that stops the holding processes**
+
+- Once the holding processes are known, the top bar has a **Generate stop
+  script** button (greyed out when there is nothing to stop). One click builds
+  the script, copies it to the clipboard and opens a window with the full text.
+- The script lists the processes in two groups: the ones that are known to block
+  the deletion, and the ones that may block it (a directory cannot be
+  pinpointed, at least one of them blocks it). The comments follow the language
+  of the interface.
+- The script only calls `Stop-Process`; it never deletes anything. The kernel,
+  the idle process and a few critical system processes (csrss, lsass, …) are
+  never listed.
+- The process name is checked before a process is stopped, so a recycled PID is
+  not hit by mistake; the messages in the script are in English.
+- The script can be edited in the window and copied again with **Copy script**.
+
 ## v0.1.2
 
 ### 中文

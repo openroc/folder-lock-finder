@@ -8,6 +8,7 @@ use eframe::egui;
 use folder_lock_finder::cli;
 use folder_lock_finder::console;
 use folder_lock_finder::i18n::{Lang, Text};
+use folder_lock_finder::killscript;
 use folder_lock_finder::report;
 use folder_lock_finder::scan::{self, ScanReport};
 use folder_lock_finder::theme::{self, Theme, ThemeError};
@@ -39,6 +40,12 @@ struct App {
     theme: Theme,
     /// Why `theme.json` was not applied, if there was a problem.
     theme_error: Option<ThemeError>,
+    /// The PowerShell script that stops the holding processes, if it was made.
+    script: Option<String>,
+    /// Whether the window showing the script is open.
+    script_open: bool,
+    /// Whether the script was copied to the clipboard.
+    script_copied: bool,
 }
 
 impl App {
@@ -58,6 +65,9 @@ impl App {
             applied_title: None,
             theme,
             theme_error,
+            script: None,
+            script_open: false,
+            script_copied: false,
         }
     }
 
@@ -73,6 +83,10 @@ impl App {
         self.error = None;
         self.notice = None;
         self.scanning = true;
+        // The old script refers to processes of the previous scan.
+        self.script = None;
+        self.script_open = false;
+        self.script_copied = false;
         let lang = self.lang;
         std::thread::spawn(move || {
             let outcome =
@@ -178,6 +192,8 @@ impl eframe::App for App {
         if self.scanning {
             ctx.request_repaint();
         }
+
+        self.script_window(&ctx);
     }
 }
 
@@ -218,6 +234,23 @@ impl App {
                         {
                             if let Some(report) = &self.report {
                                 ui.ctx().copy_text(report::to_text(report, t, false));
+                            }
+                        }
+                        let has_script = self
+                            .report
+                            .as_ref()
+                            .is_some_and(|report| killscript::has_targets(report));
+                        if ui
+                            .add_enabled(has_script, egui::Button::new(t.generate_script))
+                            .on_hover_text(t.script_purpose)
+                            .clicked()
+                        {
+                            if let Some(report) = &self.report {
+                                let script = killscript::to_script(report, t);
+                                ui.ctx().copy_text(script.clone());
+                                self.script = Some(script);
+                                self.script_open = true;
+                                self.script_copied = true;
                             }
                         }
                         if ui
@@ -352,6 +385,84 @@ impl App {
     fn set_language(&mut self, lang: Lang) {
         self.lang = lang;
         lang.save();
+    }
+
+    /// The window with the script that stops the holding processes.
+    fn script_window(&mut self, ctx: &egui::Context) {
+        let t = Text::of(self.lang);
+        let Some(mut script) = self.script.take() else {
+            return;
+        };
+        let mut open = self.script_open;
+        let mut copied = false;
+        let mut close = false;
+        let mut edited = false;
+        let was_copied = self.script_copied;
+        // The window sits in the middle of the app, so that it does not hide
+        // the buttons of the top bar.
+        let center = ctx.viewport_rect().center();
+        egui::Window::new(t.script_title)
+            .id(egui::Id::unique("stop_script_window"))
+            .open(&mut open)
+            .resizable(true)
+            .default_width(580.0)
+            .default_pos(center - egui::vec2(290.0, 210.0))
+            .show(ctx, |ui| {
+                ui.label(
+                    egui::RichText::new(t.script_hint)
+                        .small()
+                        .color(ui.visuals().warn_fg_color),
+                );
+                ui.label(
+                    egui::RichText::new(t.script_save_hint)
+                        .small()
+                        .color(ui.visuals().weak_text_color()),
+                );
+                ui.add_space(6.0);
+                // The script is shown in a scroll box, so that a long script
+                // does not make the window taller than the app.
+                egui::ScrollArea::vertical()
+                    .id_salt("script_text")
+                    .max_height(300.0)
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        let response = ui.add(
+                            egui::TextEdit::multiline(&mut script)
+                                .code_editor()
+                                .desired_width(520.0),
+                        );
+                        edited = response.changed();
+                    });
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    if ui.button(t.script_copy).clicked() {
+                        copied = true;
+                    }
+                    if ui.button(t.close).clicked() {
+                        close = true;
+                    }
+                });
+                if was_copied || copied {
+                    ui.label(
+                        egui::RichText::new(t.script_copied)
+                            .small()
+                            .color(ui.visuals().weak_text_color()),
+                    );
+                }
+            });
+        if close {
+            open = false;
+        }
+        if copied {
+            ctx.copy_text(script.clone());
+            self.script_copied = true;
+        }
+        if edited {
+            // The clipboard no longer holds what is on screen.
+            self.script_copied = false;
+        }
+        self.script_open = open;
+        self.script = Some(script);
     }
 
     /// Opens the folder picker and scans whatever was chosen.

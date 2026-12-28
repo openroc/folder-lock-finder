@@ -6,6 +6,7 @@
 pub mod cli;
 pub mod console;
 pub mod i18n;
+pub mod killscript;
 pub mod procs;
 pub mod report;
 pub mod scan;
