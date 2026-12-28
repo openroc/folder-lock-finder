@@ -1,6 +1,6 @@
 # Changelog / 更新日志
 
-## 未发布 / Unreleased
+## v0.1.3
 
 ### 中文
 
@@ -15,6 +15,7 @@
 - 运行前会先核对进程名，避免 PID 被别的程序占用后误杀；脚本里的提示文字用中文。
 - 脚本不会停掉自己所在的那个 PowerShell（当前进程的 PID 会被跳过）。
 - 弹出的窗口里可以改脚本，改完再点「复制脚本」重新复制。
+- 版本号统一到 `0.1.3`。
 
 ### English
 
@@ -35,6 +36,7 @@
 - The script never stops the PowerShell it runs in (its own process id is
   skipped).
 - The script can be edited in the window and copied again with **Copy script**.
+- Version bumped consistently to `0.1.3`.
 
 ## v0.1.2
 
